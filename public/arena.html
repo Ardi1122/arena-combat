@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arena Combat — Arena</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #0a0a1a;
+      overflow: hidden;
+      font-family: 'Courier New', monospace;
+    }
+
+    #game-wrap {
+      position: fixed;
+      inset: 0;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-box {
+      background: rgba(0, 0, 0, 0.8);
+      border: 2px solid rgba(0, 245, 255, 0.5);
+      padding: 6px 14px;
+      font-size: 10px;
+      color: #00f5ff;
+      text-shadow: 0 0 6px #00f5ff;
+      letter-spacing: 1px;
+    }
+
+    .hud-box .val {
+      font-size: 20px;
+      color: #ffbe0b;
+      text-shadow: 0 0 8px #ffbe0b;
+      display: block;
+    }
+
+    .hud-title {
+      font-size: 12px;
+      color: #ff006e;
+      text-shadow: 0 0 10px #ff006e;
+      letter-spacing: 3px;
+    }
+
+    #leaderboard {
+      position: fixed;
+      top: 60px;
+      right: 12px;
+      background: rgba(0, 0, 0, 0.85);
+      border: 2px solid rgba(255, 190, 11, 0.4);
+      padding: 10px;
+      z-index: 20;
+      min-width: 170px;
+      font-size: 9px;
+    }
+
+    #leaderboard h3 {
+      color: #ffbe0b;
+      text-shadow: 0 0 6px #ffbe0b;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 9px;
+      letter-spacing: 2px;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.8);
+      gap: 4px;
+    }
+
+    .lb-rank {
+      color: #ff6b81;
+      min-width: 18px;
+    }
+
+    .lb-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 90px;
+    }
+
+    .lb-score {
+      color: #ffbe0b;
+    }
+
+    #qr-panel {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: rgba(0, 0, 0, 0.9);
+      border: 3px solid #00f5ff;
+      padding: 10px;
+      z-index: 20;
+      text-align: center;
+    }
+
+    #qr-panel img {
+      width: 110px;
+      height: 110px;
+      display: block;
+    }
+
+    #qr-url {
+      font-size: 7px;
+      color: #00f5ff;
+      margin-top: 5px;
+      word-break: break-all;
+      max-width: 110px;
+    }
+
+    #kill-feed {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+      max-height: 180px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .kf-msg {
+      background: rgba(0, 0, 0, 0.8);
+      border-left: 3px solid #ff006e;
+      padding: 3px 8px;
+      font-size: 9px;
+      color: #fff;
+      animation: kfIn 0.2s ease, kfOut 0.4s 2.6s ease forwards;
+      max-width: 280px;
+    }
+
+    @keyframes kfIn {
+      from {
+        transform: translateX(-100%);
+        opacity: 0
+      }
+
+      to {
+        transform: none;
+        opacity: 1
+      }
+    }
+
+    @keyframes kfOut {
+      to {
+        opacity: 0;
+        transform: translateX(-20px)
+      }
+    }
+
+    #conn-indicator {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 8px;
+      color: #2ed573;
+      text-shadow: 0 0 6px #2ed573;
+      z-index: 20;
+      letter-spacing: 2px;
+    }
+
+    #audio-prompt {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0, 0, 0, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    #audio-btn {
+      padding: 20px 40px;
+      background: #00f5ff;
+      border: none;
+      color: #000;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: 0 0 30px #00f5ff;
+      transition: transform 0.1s;
+    }
+
+    #audio-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+
+<body>
+  <div id="game-wrap"></div>
+
+  <div id="hud">
+    <div class="hud-box">PLAYERS<span class="val" id="hud-count">0</span></div>
+    <div class="hud-title">⚔ ARENA COMBAT ⚔</div>
+    <div class="hud-box" style="text-align:right">KILLS<span class="val" id="hud-kills">0</span></div>
+  </div>
+
+  <div id="leaderboard">
+    <h3>🏆 TOP 10</h3>
+    <div id="lb-rows"></div>
+  </div>
+
+  <div id="qr-panel">
+    <img id="qr-img" src="" alt="QR">
+    <div id="qr-url">Memuat QR...</div>
+  </div>
+
+  <div id="kill-feed"></div>
+  <div id="conn-indicator">● MENGHUBUNGKAN...</div>
+
+  <!-- Audio Element for custom MP3 -->
+  <audio id="bgm-player" loop>
+    <source src="/music.mp3" type="audio/mpeg">
+  </audio>
+
+  <div id="audio-prompt">
+    <div class="hud-title" style="font-size:24px;margin-bottom:20px">READY?</div>
+    <button id="audio-btn">CLICK TO START AUDIO</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    'use strict';
+
+    // ═══════════════ STATE ═══════════════
+    const playerData = new Map(); // id → {name,color,x,y,hp,score,kills}
+    const sprites = new Map(); // id → {container, hpBar, nameText, lastPunch, bobT}
+    const itemSprites = new Map(); // item id → Phaser container
+    let totalKills = 0;
+    let phaserScene = null;
+
+    // ═══════════════ AUDIO ENGINE ═══════════════
+    const Sfx = {
+      ctx: null,
+      enabled: false,
+      init() {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.enabled = true;
+      },
+      play(freq, type, dur, vol) {
+        if (!this.enabled) return;
+        const osc = this.ctx.createOscillator();
+        const gn = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq / 2, this.ctx.currentTime + dur);
+        gn.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gn.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + dur);
+        osc.connect(gn); gn.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + dur);
+      },
+      swing() { this.play(400 + Math.random() * 200, 'triangle', 0.1, 0.05); },
+      hit() { this.play(150 + Math.random() * 100, 'square', 0.15, 0.1); },
+      kill() {
+        this.play(600, 'square', 0.1, 0.15);
+        setTimeout(() => this.play(800, 'square', 0.2, 0.15), 100);
+      },
+      startBgm() {
+        const player = document.getElementById('bgm-player');
+        if (player) {
+          player.volume = 0.3;
+          player.play().catch(e => console.error('[AUDIO] Gagal putar MP3:', e));
+        }
+      }
+    };
+
+    document.getElementById('audio-btn').onclick = () => {
+      Sfx.init();
+      Sfx.startBgm();
+      document.getElementById('audio-prompt').style.display = 'none';
+    };
+
+    // ═══════════════ PHASER ═══════════════
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+
+    const game = new Phaser.Game({
+      type: Phaser.AUTO,
+      width: W,
+      height: H,
+      backgroundColor: '#0a0a1a',
+      parent: 'game-wrap',
+      render: { pixelArt: true, antialias: false },
+      scene: { preload, create, update },
+      scale: {
+        mode: Phaser.Scale.RESIZE,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
+    });
+
+    function preload() { }
+
+    function create() {
+      phaserScene = this;
+      drawBg(this);
+      console.log('[ARENA] Phaser scene ready');
+    }
+
+    function update() {
+      // sprite bob animation driven per-frame
+      if (!phaserScene) return;
+      const now = Date.now();
+      for (const [id, sp] of sprites) {
+        const pd = playerData.get(id);
+        if (!pd) continue;
+        if (pd.moving && pd.alive) {
+          sp.bobT = (sp.bobT || 0) + 0.18;
+          sp.container.y = pd.y + Math.sin(sp.bobT) * 2;
+        } else {
+          sp.container.y = pd.y;
+        }
+      }
+    }
+
+    function drawBg(scene) {
+      const g = scene.add.graphics();
+      g.fillStyle(0x0a0a1a);
+      g.fillRect(0, 0, W, H);
+
+      // Grid
+      g.lineStyle(1, 0x1a1a40, 0.5);
+      for (let x = 0; x <= W; x += 40) g.lineBetween(x, 0, x, H);
+      for (let y = 0; y <= H; y += 40) g.lineBetween(0, y, W, y);
+
+      // Border glow
+      g.lineStyle(3, 0x00f5ff, 0.9);
+      g.strokeRect(3, 3, W - 6, H - 6);
+      g.lineStyle(1, 0x00f5ff, 0.3);
+      g.strokeRect(10, 10, W - 20, H - 20);
+
+      // Corner marks
+      g.lineStyle(2, 0xff006e, 1);
+      [[3, 3], [W - 3, 3], [3, H - 3], [W - 3, H - 3]].forEach(([cx, cy]) => g.strokeRect(cx - 12, cy - 12, 24, 24));
+    }
+
+    // ═══════════════ SPRITE HELPERS ═══════════════
+    function hexColor(str) {
+      return parseInt(str.replace('#', ''), 16);
+    }
+
+    function darken(hex, f) {
+      const r = Math.floor(((hex >> 16) & 0xff) * f);
+      const g = Math.floor(((hex >> 8) & 0xff) * f);
+      const b = Math.floor((hex & 0xff) * f);
+      return (r << 16) | (g << 8) | b;
+    }
+
+    function drawBody(g, color) {
+      const dark = darken(color, 0.55);
+      // Head
+      g.fillStyle(color); g.fillRect(-6, -16, 12, 12);
+      // Eyes
+      g.fillStyle(0xffffff); g.fillRect(-4, -13, 3, 3); g.fillRect(1, -13, 3, 3);
+      g.fillStyle(0x000000); g.fillRect(-3, -12, 2, 2); g.fillRect(2, -12, 2, 2);
+      // Body
+      g.fillStyle(dark); g.fillRect(-7, -4, 14, 12);
+      g.fillStyle(color); g.fillRect(-7, -2, 14, 4);
+      // Legs
+      g.fillStyle(dark); g.fillRect(-7, 8, 5, 8); g.fillRect(2, 8, 5, 8);
+      g.fillStyle(0x222222); g.fillRect(-8, 14, 6, 4); g.fillRect(2, 14, 7, 4);
+    }
+
+    function drawArm(g, color) {
+      g.fillStyle(color); g.fillRect(-3, -4, 5, 8);
+      g.fillStyle(0xffcc99); g.fillRect(-4, 3, 5, 5);
+    }
+
+    function createSprite(id, pd) {
+      if (!phaserScene) return;
+      const color = hexColor(pd.color);
+
+      const container = phaserScene.add.container(pd.x, pd.y);
+
+      // Weapon Buff Glow (hidden by default)
+      const weaponGlow = phaserScene.add.graphics();
+      weaponGlow.lineStyle(3, 0xFFBE0B, 0.85);
+      weaponGlow.strokeCircle(0, 8, 22);
+      weaponGlow.visible = false;
+      container.add(weaponGlow);
+
+      // Shadow
+      const shadow = phaserScene.add.graphics();
+      shadow.fillStyle(0x000000, 0.25);
+      shadow.fillEllipse(0, 18, 22, 8);
+      container.add(shadow);
+
+      // Body Parts
+      const body = phaserScene.add.graphics();
+      drawBody(body, color);
+      container.add(body);
+
+      const leftArm = phaserScene.add.graphics().setPosition(-9, 0);
+      drawArm(leftArm, color);
+      container.add(leftArm);
+
+      const rightArm = phaserScene.add.graphics().setPosition(10, 0);
+      drawArm(rightArm, color);
+      container.add(rightArm);
+
+      // Name text
+      const nt = phaserScene.add.text(0, -28, pd.name, {
+        fontSize: '8px', fontFamily: '"Courier New",monospace',
+        color: '#ffffff', stroke: '#000', strokeThickness: 3, resolution: 2,
+      }).setOrigin(0.5, 1);
+      container.add(nt);
+
+      // HP bar bg
+      const hpBg = phaserScene.add.graphics();
+      hpBg.fillStyle(0x333333, 0.9);
+      hpBg.fillRect(-16, -21, 32, 4);
+      container.add(hpBg);
+
+      // HP bar fill
+      const hpBar = phaserScene.add.graphics();
+      hpBar.fillStyle(0x2ED573);
+      hpBar.fillRect(-16, -21, 32, 4);
+      container.add(hpBar);
+
+      sprites.set(id, { container, body, leftArm, rightArm, weaponGlow, hpBar, nameText: nt, lastPunch: false, bobT: Math.random() * 6 });
+    }
+
+    function updateHpBar(sp, hp, maxHp = 100) {
+      sp.hpBar.clear();
+      const ratio = Math.max(0, hp / maxHp);
+      const col = ratio > 0.6 ? 0x2ED573 : ratio > 0.3 ? 0xFFDD59 : 0xFF4757;
+      sp.hpBar.fillStyle(col);
+      sp.hpBar.fillRect(-16, -21, Math.round(32 * ratio), 4);
+    }
+
+    function removeSprite(id) {
+      const sp = sprites.get(id);
+      if (sp) { sp.container.destroy(); sprites.delete(id); }
+    }
+
+    // ═══════════════ PUNCH FX ═══════════════
+    function punchFX(x, y, colorStr, isKill = false) {
+      if (!phaserScene) return;
+      const col = hexColor(colorStr);
+
+      // Screen shake for every hit
+      phaserScene.cameras.main.shake(120, isKill ? 0.012 : 0.005);
+
+      // Main impact ring
+      const ring = phaserScene.add.graphics();
+      ring.lineStyle(isKill ? 4 : 2, col, 1);
+      ring.strokeCircle(0, 0, 10);
+      ring.setPosition(x, y);
+      phaserScene.tweens.add({
+        targets: ring, scaleX: isKill ? 6 : 4, scaleY: isKill ? 6 : 4, alpha: 0,
+        duration: isKill ? 400 : 280, ease: 'Power2',
+        onComplete: () => ring.destroy(),
+      });
+
+      // Burst particles
+      const particleCount = isKill ? 15 : 8;
+      for (let i = 0; i < particleCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = isKill ? 60 : 38;
+        const p = phaserScene.add.graphics();
+        p.fillStyle(col); p.fillRect(-3, -3, isKill ? 8 : 6, isKill ? 8 : 6);
+        p.setPosition(x, y);
+        phaserScene.tweens.add({
+          targets: p,
+          x: x + Math.cos(ang) * (dist + Math.random() * 20),
+          y: y + Math.sin(ang) * (dist + Math.random() * 20),
+          alpha: 0, scaleX: 0, scaleY: 0,
+          duration: isKill ? 500 : 320, ease: 'Cubic.out',
+          onComplete: () => p.destroy(),
+        });
+      }
+
+      // Floating text
+      const label = isKill ? '💀 K.O!' : '💥 HIT';
+      const star = phaserScene.add.text(x, y - 10, label, {
+        fontSize: isKill ? '24px' : '14px',
+        fontFamily: '"Press Start 2P",Courier New',
+        color: isKill ? '#ff006e' : '#ffffff',
+        stroke: '#000', strokeThickness: 4,
+      }).setOrigin(0.5);
+
+      phaserScene.tweens.add({
+        targets: star, y: y - 60, alpha: 0, duration: 600,
+        onComplete: () => star.destroy(),
+      });
+    }
+
+    // ═══════════════ SOCKET ═══════════════
+    const socket = io({ query: { type: 'arena' } });
+
+    socket.on('connect', () => {
+      document.getElementById('conn-indicator').textContent = '● ARENA ONLINE';
+      document.getElementById('conn-indicator').style.color = '#2ed573';
+      console.log('[SOCKET] Arena connected');
+    });
+
+    socket.on('disconnect', () => {
+      document.getElementById('conn-indicator').textContent = '● TERPUTUS';
+      document.getElementById('conn-indicator').style.color = '#ff4757';
+    });
+
+    socket.on('roster', (roster) => {
+      for (const [id, pd] of Object.entries(roster)) {
+        playerData.set(id, { ...pd, alive: true });
+        if (phaserScene) createSprite(id, pd);
+      }
+      updateUI();
+    });
+
+    socket.on('playerJoined', (pd) => {
+      playerData.set(pd.id, { ...pd, alive: true });
+      if (phaserScene) createSprite(pd.id, pd);
+      addKillMsg(`<span style="color:${pd.color}">${pd.name}</span> bergabung!`);
+      updateUI();
+    });
+
+    socket.on('playerLeft', ({ id }) => {
+      removeSprite(id);
+      playerData.delete(id);
+      updateUI();
+    });
+
+    socket.on('gs', (arr) => {
+      if (!phaserScene) return;
+      for (const s of arr) {
+        const [id, x, y, hp, alive, punching, facing, score, moving, wbuff] = s;
+        const pd = playerData.get(id);
+        const sp = sprites.get(id);
+        if (!pd || !sp) continue;
+
+        pd.x = x; pd.y = y; pd.hp = hp; pd.score = score;
+        pd.alive = !!alive; pd.moving = !!moving;
+
+        sp.container.x = x;
+        // y updated in update() for bob
+        sp.container.scaleX = facing < 0 ? -1 : 1;
+        sp.container.alpha = alive ? 1 : 0.25;
+
+        // punch arm animation
+        if (punching && !sp.lastPunch) {
+          const arm = sp.rightArm; // Simple logic: always punch with right arm
+          phaserScene.tweens.add({
+            targets: arm,
+            x: 25, y: -5,
+            duration: 80, yoyo: true, ease: 'Power2'
+          });
+          // Body rotation during punch
+          phaserScene.tweens.add({
+            targets: sp.body,
+            angle: 10,
+            duration: 80, yoyo: true
+          });
+        }
+        // Weapon buff glow indicator
+        if (sp.weaponGlow) {
+          sp.weaponGlow.visible = !!wbuff;
+        }
+        sp.lastPunch = !!punching;
+        updateHpBar(sp, hp);
+      }
+    });
+
+    socket.on('punchEvents', (events) => {
+      for (const ev of events) {
+        if (ev.type === 'kill') {
+          totalKills++;
+          document.getElementById('hud-kills').textContent = totalKills;
+          const k = playerData.get(ev.killer);
+          const v = playerData.get(ev.victim);
+          if (k && v) {
+            k.score = (k.score || 0) + 100; k.kills = (k.kills || 0) + 1;
+            addKillMsg(`<span style="color:${k.color}">${k.name}</span> ⚔ <span style="color:${v.color}">${v.name}</span>`);
+            punchFX(v.x, v.y, v.color || '#FF4757', true);
+            Sfx.kill();
+            updateLB();
+          }
+        } else if (ev.type === 'hit') {
+          const a = playerData.get(ev.attacker);
+          const v = playerData.get(ev.victim);
+          if (a && v) {
+            punchFX(v.x, v.y, a.color || '#ffffff', false);
+            Sfx.hit();
+            // Hit flash sprite
+            const sp = sprites.get(ev.victim);
+            if (sp) {
+              phaserScene.tweens.add({
+                targets: sp.container, alpha: 0.5, tint: 0xffffff,
+                duration: 80, yoyo: true, repeat: 1
+              });
+            }
+          }
+        } else if (ev.type === 'swing') {
+          Sfx.swing();
+        }
+      }
+    });
+
+    // ═══════════════ POWER-UP EVENTS ═══════════════
+    function createItemSprite(item) {
+      if (!phaserScene) return;
+      const isHeal = item.type === 'heal';
+      const col = isHeal ? 0x2ED573 : 0xFFBE0B;
+      const icon = isHeal ? '❤️' : '⚔️';
+
+      const c = phaserScene.add.container(item.x, item.y);
+
+      // Glow ring
+      const ring = phaserScene.add.graphics();
+      ring.lineStyle(3, col, 0.8);
+      ring.strokeCircle(0, 0, 18);
+      c.add(ring);
+
+      // Fill
+      const fill = phaserScene.add.graphics();
+      fill.fillStyle(col, 0.3);
+      fill.fillCircle(0, 0, 14);
+      c.add(fill);
+
+      // Icon text
+      const txt = phaserScene.add.text(0, 0, icon, { fontSize: '18px' }).setOrigin(0.5);
+      c.add(txt);
+
+      // Float bob animation
+      phaserScene.tweens.add({ targets: c, y: item.y - 10, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      // Pulse ring
+      phaserScene.tweens.add({ targets: ring, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
+
+      itemSprites.set(item.id, c);
+    }
+
+    socket.on('itemSpawn', (item) => {
+      createItemSprite(item);
+      addKillMsg(item.type === 'heal' ? '🟢 Heal Pack muncul!' : '🟡 Weapon Buff muncul!');
+    });
+
+    socket.on('itemDestroy', ({ id, type, by }) => {
+      const c = itemSprites.get(id);
+      if (!c) return;
+      const pd = playerData.get(by);
+      const name = pd ? pd.name : '???';
+      const label = type === 'heal' ? `❤️ ${name} +30 HP!` : `⚡ ${name} BUFFED!`;
+      addKillMsg(`<span style="color:${pd ? pd.color : '#fff'}">${label}</span>`);
+
+      // Pickup burst effect
+      punchFX(c.x, c.y, type === 'heal' ? '#2ED573' : '#FFbe0b', false);
+      Sfx.play(type === 'heal' ? 440 : 660, 'square', 0.3, 0.1);
+
+      // Fade out item
+      phaserScene.tweens.add({
+        targets: c, alpha: 0, scaleX: 2, scaleY: 2, duration: 300,
+        onComplete: () => { c.destroy(); itemSprites.delete(id); }
+      });
+    });
+
+
+    function updateUI() {
+      document.getElementById('hud-count').textContent = playerData.size;
+      updateLB();
+    }
+
+    function updateLB() {
+      const sorted = [...playerData.values()].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 10);
+      document.getElementById('lb-rows').innerHTML = sorted.map((p, i) => `
+    <div class="lb-row">
+      <span class="lb-rank">${i + 1}.</span>
+      <span class="lb-name" style="color:${p.color || '#fff'}">${p.name || '?'}</span>
+      <span class="lb-score">${p.score || 0}</span>
+    </div>`).join('');
+    }
+
+    function addKillMsg(html) {
+      const feed = document.getElementById('kill-feed');
+      const el = document.createElement('div');
+      el.className = 'kf-msg'; el.innerHTML = html;
+      feed.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+      while (feed.children.length > 6) feed.children[0].remove();
+    }
+
+    // QR
+    fetch('/qr').then(r => r.json()).then(d => {
+      document.getElementById('qr-img').src = d.qr;
+      document.getElementById('qr-url').textContent = d.url;
+    }).catch(() => { document.getElementById('qr-url').textContent = 'Jalankan npm start'; });
+  </script>
+</body>
+
+</html>

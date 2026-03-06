@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Arena Combat — Controller</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none
+    }
+
+    :root {
+      --c: #00f5ff;
+      --p: #ff006e;
+      --y: #ffbe0b;
+      --g: #2ed573;
+      --bg: #080818
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      overflow: hidden;
+      font-family: 'Press Start 2P', monospace
+    }
+
+    /* Scanline */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, .07) 3px, rgba(0, 0, 0, .07) 6px);
+      pointer-events: none;
+      z-index: 999
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 16px;
+      transition: opacity .25s
+    }
+
+    .screen.hidden {
+      opacity: 0;
+      pointer-events: none
+    }
+
+    /* ── JOIN ── */
+    #js {
+      background: radial-gradient(ellipse at center, #0d0d2b, var(--bg))
+    }
+
+    #js h1 {
+      font-size: clamp(.8rem, 4vw, 1.1rem);
+      color: var(--c);
+      text-shadow: 0 0 20px var(--c);
+      text-align: center;
+      line-height: 1.8
+    }
+
+    .sub {
+      font-size: clamp(.6rem, 3vw, .85rem);
+      color: var(--p);
+      text-shadow: 0 0 10px var(--p);
+      letter-spacing: 4px
+    }
+
+    #ni {
+      width: 100%;
+      max-width: 320px;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, .04);
+      border: 2px solid rgba(0, 245, 255, .3);
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: .7rem;
+      outline: none;
+      caret-color: var(--c);
+      text-align: center;
+      letter-spacing: 1px;
+      touch-action: manipulation
+    }
+
+    #ni:focus {
+      border-color: var(--c);
+      box-shadow: 0 0 15px rgba(0, 245, 255, .3)
+    }
+
+    #ni::placeholder {
+      color: rgba(255, 255, 255, .25)
+    }
+
+    #jb {
+      width: 100%;
+      max-width: 320px;
+      padding: 16px;
+      background: rgba(0, 245, 255, .07);
+      border: 3px solid var(--c);
+      color: var(--c);
+      font-family: 'Press Start 2P', monospace;
+      font-size: .75rem;
+      cursor: pointer;
+      text-shadow: 0 0 8px var(--c);
+      box-shadow: 0 0 20px rgba(0, 245, 255, .2);
+      letter-spacing: 2px;
+      transition: all .1s;
+      touch-action: manipulation
+    }
+
+    #jb:active {
+      background: rgba(0, 245, 255, .2);
+      transform: scale(.97)
+    }
+
+    #jb:disabled {
+      opacity: .45;
+      pointer-events: none
+    }
+
+    .note {
+      font-size: .5rem;
+      color: rgba(255, 255, 255, .35);
+      text-align: center;
+      line-height: 2.2
+    }
+
+    #emsg {
+      font-size: .5rem;
+      color: #ff4757;
+      text-shadow: 0 0 6px #ff4757;
+      text-align: center;
+      display: none
+    }
+
+    /* ── GAME SCREEN ── */
+    #gs2 {
+      justify-content: flex-start;
+      padding: 0
+    }
+
+    /* Info bar top */
+    #ib {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      gap: 10px;
+      background: rgba(0, 0, 0, .8);
+      border-bottom: 2px solid rgba(0, 245, 255, .2);
+      flex-shrink: 0
+    }
+
+    #av {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      background: rgba(0, 245, 255, .08);
+      flex-shrink: 0
+    }
+
+    #pn {
+      font-size: .5rem;
+      color: #fff;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    #sc {
+      font-size: .5rem;
+      color: var(--y);
+      text-shadow: 0 0 6px var(--y);
+      text-align: right;
+      white-space: nowrap
+    }
+
+    /* HP bar */
+    #hw {
+      width: 100%;
+      padding: 6px 12px;
+      background: rgba(0, 0, 0, .5);
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+      flex-shrink: 0
+    }
+
+    #hl {
+      font-size: .4rem;
+      color: rgba(255, 255, 255, .4);
+      margin-bottom: 3px;
+      letter-spacing: 2px
+    }
+
+    #ht {
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .12);
+      overflow: hidden
+    }
+
+    #hf {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2ED573, #7BED9F);
+      transition: width .12s, background .3s;
+      position: relative
+    }
+
+    #hf::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 45%;
+      background: rgba(255, 255, 255, .12)
+    }
+
+    #htxt {
+      font-size: .4rem;
+      color: rgba(255, 255, 255, .5);
+      margin-top: 2px;
+      text-align: right;
+      letter-spacing: 1px
+    }
+
+    /* ── CONTROLS AREA ── */
+    #ca {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 10px 16px;
+      gap: 8px;
+      position: relative
+    }
+
+    /* ── VIRTUAL JOYSTICK ── */
+    #jz {
+      position: relative;
+      width: clamp(140px, 42vw, 190px);
+      height: clamp(140px, 42vw, 190px);
+      flex-shrink: 0
+    }
+
+    #jz-base {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .01) 70%);
+      border: 2px solid rgba(255, 255, 255, .12);
+      position: relative;
+      overflow: visible
+    }
+
+    /* Guide rings */
+    #jz-base::before {
+      content: '';
+      position: absolute;
+      inset: 15%;
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 245, 255, .12)
+    }
+
+    #jz-base::after {
+      content: '';
+      position: absolute;
+      inset: 40%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .1)
+    }
+
+    /* Knob */
+    #jz-knob {
+      position: absolute;
+      width: 44%;
+      height: 44%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(0, 245, 255, .5), rgba(0, 245, 255, .15));
+      border: 2px solid var(--c);
+      box-shadow: 0 0 16px rgba(0, 245, 255, .4), inset 0 0 12px rgba(0, 245, 255, .1);
+      transform: translate(-50%, -50%);
+      left: 50%;
+      top: 50%;
+      transition: box-shadow .1s;
+      pointer-events: none
+    }
+
+    #jz-knob.active {
+      background: radial-gradient(circle at 35% 35%, rgba(0, 245, 255, .8), rgba(0, 245, 255, .3));
+      box-shadow: 0 0 28px rgba(0, 245, 255, .7), inset 0 0 16px rgba(0, 245, 255, .2)
+    }
+
+    /* DPAD arrows (decorative) */
+    .jz-arrow {
+      position: absolute;
+      color: rgba(255, 255, 255, .15);
+      font-size: 12px;
+      pointer-events: none
+    }
+
+    .jz-arrow.u {
+      top: 4px;
+      left: 50%;
+      transform: translateX(-50%)
+    }
+
+    .jz-arrow.d {
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%)
+    }
+
+    .jz-arrow.l {
+      left: 4px;
+      top: 50%;
+      transform: translateY(-50%)
+    }
+
+    .jz-arrow.r {
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%)
+    }
+
+    /* ── PUNCH BUTTON ── */
+    #pb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0
+    }
+
+    #pb {
+      width: clamp(100px, 32vw, 140px);
+      height: clamp(100px, 32vw, 140px);
+      background: radial-gradient(circle at 30% 30%, #FF006E, #C1004C);
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 10px 0 #92003a, 0 15px 30px rgba(255, 0, 110, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: white;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      user-select: none;
+      transition: transform 0.05s, box-shadow 0.05s;
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #pb.hit {
+      transform: translateY(8px);
+      box-shadow: 0 2px 0 #92003a;
+    }
+
+    #pb.cd {
+      filter: grayscale(0.5);
+      opacity: 0.8;
+    }
+
+    /* Light Burst Effect instead of particles */
+    #pb::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: white;
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #pb.hit::after {
+      animation: pb-burst 0.1s ease-out;
+    }
+
+    @keyframes pb-burst {
+      0% {
+        opacity: 0.6;
+        transform: scale(0.5);
+      }
+
+      100% {
+        opacity: 0;
+        transform: scale(1.5);
+      }
+    }
+
+    .cd-arc,
+    .shockwave,
+    .particle {
+      display: none !important;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    /* ── SCREEN FLASH ── */
+    #flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 200;
+      opacity: 0;
+      background: rgba(255, 0, 110, .5);
+      transition: opacity .05s
+    }
+
+    /* ── SHOCKWAVE ── */
+    .shockwave {
+      position: fixed;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 0, 110, .8);
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      z-index: 201;
+      animation: shock .5s ease-out forwards;
+    }
+
+    @keyframes shock {
+      0% {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 1
+      }
+
+      100% {
+        transform: translate(-50%, -50%) scale(6);
+        opacity: 0
+      }
+    }
+
+    /* ── PARTICLES ── */
+    .particle {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 202;
+      animation: particle-fly .6s ease-out forwards;
+    }
+
+    @keyframes particle-fly {
+      0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1
+      }
+
+      100% {
+        transform: translate(var(--px), var(--py)) scale(0);
+        opacity: 0
+      }
+    }
+
+    /* ── COMBO TEXT ── */
+    .combo-txt {
+      position: fixed;
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(.9rem, 4vw, 1.4rem);
+      color: #fff;
+      text-shadow: 0 0 20px var(--p), 0 0 40px var(--p);
+      pointer-events: none;
+      z-index: 203;
+      white-space: nowrap;
+      animation: combo-rise .8s ease-out forwards;
+    }
+
+    @keyframes combo-rise {
+      0% {
+        transform: translate(-50%, -50%) scale(.5);
+        opacity: 1
+      }
+
+      60% {
+        transform: translate(-50%, -120%) scale(1.2);
+        opacity: 1
+      }
+
+      100% {
+        transform: translate(-50%, -180%) scale(1);
+        opacity: 0
+      }
+    }
+
+    /* ── DEAD ── */
+    #dov {
+      position: fixed;
+      inset: 0;
+      background: rgba(200, 0, 0, .12);
+      border: 4px solid rgba(255, 0, 0, .5);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      gap: 10px
+    }
+
+    #dov.show {
+      display: flex
+    }
+
+    #dov .dt {
+      font-size: clamp(.7rem, 4vw, 1rem);
+      color: #ff4757;
+      text-shadow: 0 0 20px #ff4757;
+      letter-spacing: 3px
+    }
+
+    #dov .dn {
+      font-size: clamp(2rem, 12vw, 3.5rem);
+      color: #fff;
+      text-shadow: 0 0 30px #fff
+    }
+
+    #dov .ds {
+      font-size: .45rem;
+      color: rgba(255, 255, 255, .4)
+    }
+
+    /* ── OVERLAY ── */
+    #ov {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .85);
+      z-index: 100
+    }
+
+    #ovb {
+      background: rgba(5, 5, 20, .98);
+      border: 2px solid var(--c);
+      padding: 20px 28px;
+      font-size: .6rem;
+      color: var(--c);
+      text-align: center;
+      letter-spacing: 2px;
+      line-height: 2.2;
+      text-shadow: 0 0 8px var(--c)
+    }
+
+    #ping {
+      position: fixed;
+      bottom: 6px;
+      right: 8px;
+      font-size: .38rem;
+      color: rgba(255, 255, 255, .18);
+      letter-spacing: 1px;
+      z-index: 500
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- FLASH -->
+  <div id="flash"></div>
+
+  <!-- JOIN -->
+  <div id="js" class="screen">
+    <h1>ARENA COMBAT</h1>
+    <div class="sub">1 VS 1000</div>
+    <input type="text" id="ni" placeholder="NAMA KAMU..." maxlength="16" autocomplete="off" autocorrect="off"
+      spellcheck="false" autocapitalize="off">
+    <button id="jb" onclick="doJoin()">▶ MASUK KE ARENA</button>
+    <div id="emsg"></div>
+    <div class="note">Pastikan terhubung ke WiFi<br>yang sama dengan Arena.</div>
+  </div>
+
+  <!-- GAME -->
+  <div id="gs2" class="screen hidden">
+    <!-- Info bar -->
+    <div id="ib">
+      <div id="av">🎮</div>
+      <div id="pn">-</div>
+      <div id="sc">SCORE<br>0</div>
+    </div>
+    <!-- HP -->
+    <div id="hw">
+      <div id="hl">HP</div>
+      <div id="ht">
+        <div id="hf"></div>
+      </div>
+      <div id="htxt">100 / 100</div>
+    </div>
+    <!-- Controls -->
+    <div id="ca">
+      <!-- Virtual Joystick -->
+      <div id="jz">
+        <div id="jz-base">
+          <span class="jz-arrow u">▲</span>
+          <span class="jz-arrow d">▼</span>
+          <span class="jz-arrow l">◀</span>
+          <span class="jz-arrow r">▶</span>
+          <div id="jz-knob"></div>
+        </div>
+      </div>
+      <!-- Punch -->
+      <div id="pb-wrap">
+        <button id="pb">
+          <span class="pi">👊</span>
+          <span class="pl">PUKUL</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEAD -->
+  <div id="dov">
+    <div class="dt">💀 K.O!</div>
+    <div class="dn" id="dn">3</div>
+    <div class="ds">RESPAWNING...</div>
+  </div>
+
+  <!-- OVERLAY -->
+  <div id="ov">
+    <div id="ovb">Menghubungkan...</div>
+  </div>
+
+  <div id="ping">PING: <span id="pv">--</span>ms</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    'use strict';
+
+    // ── State ──
+    const inp = { dx: 0, dy: 0, punch: false };
+    let cd = false, alive = true, myId = null, myHp = 100, myScore = 0;
+    let it = null, pt = null, ht = null, ri = null, lp = 0, rc = 3;
+    let comboCount = 0, comboTimer = null;
+
+    // ── Audio Engine ──
+    const Sfx = {
+      ctx: null, enabled: false,
+      init() {
+        if (this.ctx) return;
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.enabled = true;
+      },
+      play(freq, type, dur, vol) {
+        if (!this.enabled || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gn = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq / 2, this.ctx.currentTime + dur);
+        gn.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gn.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + dur);
+        osc.connect(gn); gn.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + dur);
+      },
+      swing() { this.play(400 + Math.random() * 200, 'triangle', 0.1, 0.05); },
+      hit() { this.play(150 + Math.random() * 100, 'square', 0.15, 0.1); }
+    };
+
+    // ── Socket ──
+    const socket = io({
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 800,
+    });
+
+    socket.on('connect', () => { console.log('[CTRL] connected:', socket.id); hideOv(); });
+    socket.on('disconnect', () => { showOv('Koneksi terputus...\nMenghubungkan ulang'); stopL(); });
+
+    socket.on('joined', d => {
+      myId = d.id;
+      hideOv();
+      document.getElementById('js').classList.add('hidden');
+      document.getElementById('gs2').classList.remove('hidden');
+      document.getElementById('pn').textContent = d.name;
+      const av = document.getElementById('av');
+      av.style.borderColor = d.color;
+      av.style.background = d.color + '22';
+      setHp(100, 100);
+      startL();
+    });
+
+    socket.on('game_error', d => {
+      showErr(d.msg || 'Error');
+      document.getElementById('jb').disabled = false;
+    });
+
+    socket.on('vibrate', ({ ms }) => { if (navigator.vibrate) navigator.vibrate(ms); });
+    socket.on('pong_res', () => { document.getElementById('pv').textContent = Date.now() - lp; });
+
+    socket.on('gs', arr => {
+      if (!myId) return;
+      for (const s of arr) {
+        if (s[0] !== myId) continue;
+        const [, , , hp, al, , , score] = s;
+        if (hp !== myHp) setHp(hp, 100);
+        if (!al && alive) { alive = false; showDead(); vib([100, 50, 100, 50, 200]); }
+        if (al && !alive) { alive = true; hideDead(); setHp(100, 100); comboCount = 0; vib(60); }
+        if (score !== myScore) { myScore = score; document.getElementById('sc').innerHTML = 'SCORE<br>' + score; }
+        break;
+      }
+    });
+
+    // Punch event feedback
+    socket.on('punchEvents', evts => {
+      for (const e of evts) {
+        if (e.type === 'hit' && e.attacker === myId) triggerPunchFX(true);
+        if (e.type === 'kill' && e.killer === myId) triggerPunchFX(true, true);
+      }
+    });
+
+    // ── JOIN ──
+    function doJoin() {
+      const name = (document.getElementById('ni').value.trim()) || ('Pixel' + Math.floor(Math.random() * 9999));
+      document.getElementById('jb').disabled = true;
+      showOv('Bergabung ke arena...');
+      Sfx.init(); // Unlock audio context
+      socket.emit('join', { name });
+    }
+
+    // ── INPUT LOOP ──
+    function startL() {
+      stopL();
+      it = setInterval(() => socket.emit('input', { ...inp }), 25); // 40fps
+      pt = setInterval(() => { lp = Date.now(); socket.emit('ping_req'); }, 2000);
+    }
+    function stopL() { clearInterval(it); clearInterval(pt); clearInterval(ht); it = pt = ht = null; }
+
+    // ─────────────────────────────────────
+    // VIRTUAL JOYSTICK (Pointer Events)
+    // ─────────────────────────────────────
+    const jzBase = document.getElementById('jz-base');
+    const jzKnob = document.getElementById('jz-knob');
+    let jzActive = false, jzPID = null;
+    const DEAD_ZONE = 0.15;
+    const MAX_R = 0.38; // fraction of base radius
+
+    function getJzRect() { return jzBase.getBoundingClientRect(); }
+
+    function updateJoystick(cx, cy) {
+      const rect = getJzRect();
+      const bx = rect.left + rect.width / 2;
+      const by = rect.top + rect.height / 2;
+      const maxR = rect.width * MAX_R;
+
+      let dx = cx - bx;
+      let dy = cy - by;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      // Clamp to max radius
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      // Move knob visually
+      jzKnob.style.left = (50 + (dx / rect.width) * 100) + '%';
+      jzKnob.style.top = (50 + (dy / rect.height) * 100) + '%';
+
+      // Normalize input [-1, 1]
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.sqrt(nx * nx + ny * ny);
+
+      if (mag < DEAD_ZONE) {
+        inp.dx = 0; inp.dy = 0;
+      } else {
+        // Smooth dead zone
+        const scale = (mag - DEAD_ZONE) / (1 - DEAD_ZONE);
+        inp.dx = (nx / mag) * scale;
+        inp.dy = (ny / mag) * scale;
+      }
+    }
+
+    function resetJoystick() {
+      jzKnob.style.left = '50%';
+      jzKnob.style.top = '50%';
+      jzKnob.classList.remove('active');
+      inp.dx = 0; inp.dy = 0;
+      jzActive = false; jzPID = null;
+    }
+
+    jzBase.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      jzBase.setPointerCapture(e.pointerId);
+      jzActive = true; jzPID = e.pointerId;
+      jzKnob.classList.add('active');
+      updateJoystick(e.clientX, e.clientY);
+    }, { passive: false });
+
+    jzBase.addEventListener('pointermove', e => {
+      if (!jzActive || e.pointerId !== jzPID) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    }, { passive: false });
+
+    jzBase.addEventListener('pointerup', e => {
+      if (e.pointerId !== jzPID) return;
+      e.preventDefault();
+      resetJoystick();
+    }, { passive: false });
+
+    jzBase.addEventListener('pointercancel', e => {
+      resetJoystick();
+    }, { passive: false });
+
+    // ─────────────────────────────────────
+    // PUNCH BUTTON (Pointer Events)
+    // ─────────────────────────────────────
+    const pbBtn = document.getElementById('pb');
+
+    function fire() {
+      if (cd || !alive) return;
+      inp.punch = true;
+      cd = true;
+      comboCount++;
+      clearTimeout(comboTimer);
+      comboTimer = setTimeout(() => { comboCount = 0; }, 2000);
+
+      // Visual: button hit (CSS handles the rest)
+      pbBtn.classList.add('hit', 'cd');
+      vib(45);
+      Sfx.swing();
+
+      // Screen flash (Optimized)
+      const flash = document.getElementById('flash');
+      flash.style.opacity = '0.5';
+      setTimeout(() => { flash.style.opacity = '0'; }, 50);
+
+      // Combo text
+      if (comboCount >= 2) spawnComboText();
+
+      setTimeout(() => {
+        inp.punch = false;
+        pbBtn.classList.remove('hit');
+      }, 70);
+
+      setTimeout(() => {
+        cd = false;
+        pbBtn.classList.remove('cd');
+      }, 400);
+    }
+
+    pbBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pbBtn.setPointerCapture(e.pointerId);
+      fire();
+      ht = setInterval(fire, 430);
+    }, { passive: false });
+
+    pbBtn.addEventListener('pointerup', e => {
+      e.preventDefault();
+      clearInterval(ht); ht = null;
+      inp.punch = false;
+      pbBtn.classList.remove('hit');
+    }, { passive: false });
+
+    pbBtn.addEventListener('pointercancel', e => {
+      clearInterval(ht); ht = null;
+      inp.punch = false;
+      pbBtn.classList.remove('hit');
+    }, { passive: false });
+
+    // ─────────────────────────────────────
+    // VISUAL EFFECTS (Optimized for Mobile)
+    // ─────────────────────────────────────
+    const COMBO_LABELS = ['', '', 'COMBO!', 'NICE!', 'GREAT!', 'SAVAGE!', 'BRUTAL!!', 'INSANE!!', 'GODLIKE!!!'];
+    function spawnComboText() {
+      // Static placement to avoid layout thrashing
+      const label = comboCount >= COMBO_LABELS.length ? '🔥 x' + comboCount : COMBO_LABELS[comboCount];
+      const t = document.createElement('div');
+      t.className = 'combo-txt';
+      t.textContent = label;
+      t.style.cssText = `left:50%;top:20%;transform:translate(-50%,-50%);color:${comboCount >= 5 ? '#ffbe0b' : '#fff'}`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 900);
+    }
+
+    // Confirm hit from server
+    function triggerPunchFX(hit, kill = false) {
+      if (hit) Sfx.hit();
+      if (kill) {
+        vib([80, 30, 80, 30, 200]);
+        // Extra particles for kill
+        spawnParticles();
+        spawnShockwave();
+        // Screen flash green for kill
+        const flash = document.getElementById('flash');
+        flash.style.background = 'rgba(46,213,115,.4)';
+        flash.style.opacity = '1';
+        setTimeout(() => { flash.style.opacity = '0'; flash.style.background = 'rgba(255,0,110,.5)'; }, 100);
+      }
+    }
+
+    // ── HP ──
+    function setHp(hp, max) {
+      myHp = hp;
+      const r = Math.max(0, hp / max);
+      const f = document.getElementById('hf');
+      f.style.width = (r * 100) + '%';
+      f.style.background = r > .6
+        ? 'linear-gradient(90deg,#2ED573,#7BED9F)'
+        : r > .3
+          ? 'linear-gradient(90deg,#FFD32A,#FFDD59)'
+          : 'linear-gradient(90deg,#FF4757,#FF6B81)';
+      document.getElementById('htxt').textContent = Math.round(hp) + ' / ' + max;
+    }
+
+    // ── DEAD ──
+    function showDead() {
+      rc = 3; document.getElementById('dn').textContent = rc;
+      document.getElementById('dov').classList.add('show');
+      inp.dx = 0; inp.dy = 0; inp.punch = false;
+      resetJoystick();
+      clearInterval(ri);
+      ri = setInterval(() => {
+        rc--;
+        document.getElementById('dn').textContent = Math.max(0, rc);
+        if (rc <= 0) clearInterval(ri);
+      }, 1000);
+    }
+    function hideDead() { document.getElementById('dov').classList.remove('show'); clearInterval(ri); }
+
+    // ── OVERLAY ──
+    function showOv(m) { document.getElementById('ovb').textContent = m; document.getElementById('ov').style.display = 'flex'; }
+    function hideOv() { document.getElementById('ov').style.display = 'none'; }
+    function showErr(m) {
+      const e = document.getElementById('emsg');
+      e.textContent = m; e.style.display = 'block';
+      setTimeout(() => { e.style.display = 'none'; document.getElementById('jb').disabled = false; }, 3000);
+    }
+
+    // ── VIBRATE ──
+    function vib(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+    // ── GLOBAL PREVENT ──
+    // Only prevent scroll/zoom, allow pointer events to work
+    document.addEventListener('touchmove', e => {
+      if (e.target.id === 'ni') return; // allow scroll in input
+      e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('contextmenu', e => e.preventDefault());
+
+    // ENTER key
+    document.getElementById('ni').addEventListener('keydown', e => { if (e.key === 'Enter') doJoin(); });
+  </script>
+</body>
+
+</html>
