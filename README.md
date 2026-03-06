@@ -2,6 +2,13 @@
 
 > Massive multiplayer pixel-art battle royale — 1 arena screen, up to 1000 mobile controllers.
 
+<p align="center">
+  <img src="./picture/arena.png" alt="Layar Arena PC" width="65%" style="border-radius: 10px;">
+  <img src="./picture/controller.png" alt="Tampilan HP" width="25%" style="border-radius: 10px;">
+  <br>
+  <em>Kiri: Tampilan Arena di PC (Pixel Art), Kanan: Tampilan Smartphone sebagai Controller</em>
+</p>
+
 ---
 
 ## ✨ Fitur Utama
